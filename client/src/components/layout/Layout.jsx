@@ -123,9 +123,9 @@ function Layout({ children }) {
     ...(isAdmin
       ? [
           { label: adminItem.label, icon: adminItem.icon, onClick: () => navigate(adminItem.to) },
-          { label: inboxItem.label, icon: inboxItem.icon, onClick: () => navigate(inboxItem.to) },
+          { label: inboxItem.label, icon: inboxItem.icon, dot: bottomDot, onClick: () => navigate(inboxItem.to) },
         ]
-      : [{ label: feedbackItem.label, icon: feedbackItem.icon, onClick: () => navigate(feedbackItem.to) }]),
+      : [{ label: feedbackItem.label, icon: feedbackItem.icon, dot: bottomDot, onClick: () => navigate(feedbackItem.to) }]),
     { label: helpItem.label, icon: helpItem.icon, onClick: () => navigate(helpItem.to) },
     { label: "Log out", icon: LogOut, variant: "danger", onClick: handleLogout },
   ];

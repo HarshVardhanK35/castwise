@@ -1,14 +1,15 @@
 // Words for the Player page about a screen's browser and offline storage (what the screen
 // reported, see offline/storageReport.js).
 
-const at = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const at = (iso) =>
+  `updated ${new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
 
 export function browserText(report, loading) {
   if (report) return [report.browser, report.chromium ? `Chromium ${report.chromium.split(".")[0]}` : null].filter(Boolean).join(" · ");
   return loading ? "Checking…" : "Not reported yet";
 }
 
-// "3 of 80 MB, 7 of 7 files saved, 11:48 AM" (the time is when the screen last reported)
+// "3 of 80 MB, 7 of 7 files saved, updated Nov 12, 11:48 AM" (when the screen last reported)
 export function storageText(report, loading) {
   if (!report) return loading ? "Checking…" : "Not reported yet";
   return [

@@ -78,7 +78,7 @@ function AddButton({ onUploadClick, onCreateAppClick }) {
   );
 }
 
-function ContentActionButtons({ onUploadClick, onCreateAppClick }) {
+function ContentActionButtons({ onUploadClick, onCreateAppClick, hideAddButton = false }) {
   return (
     <>
       <div className="hidden md:flex items-center gap-2">
@@ -92,7 +92,8 @@ function ContentActionButtons({ onUploadClick, onCreateAppClick }) {
         </button>
       </div>
 
-      <AddButton onUploadClick={onUploadClick} onCreateAppClick={onCreateAppClick} />
+      {/* an empty library already shows the two action bars, so no round + then */}
+      {!hideAddButton && <AddButton onUploadClick={onUploadClick} onCreateAppClick={onCreateAppClick} />}
     </>
   );
 }

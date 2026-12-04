@@ -552,6 +552,7 @@ function Content() {
           <ContentActionButtons
             onUploadClick={openFilePicker}
             onCreateAppClick={() => setAppsPickerOpen(true)}
+            hideAddButton={!loading && content.length === 0}
           />
         </ContentPageToolbar>
       </div>
