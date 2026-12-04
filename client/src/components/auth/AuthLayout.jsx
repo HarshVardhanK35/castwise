@@ -19,7 +19,10 @@ const FEATURES = [
 
 function AuthLayout({ children }) {
   return (
-    <div className="relative min-h-screen min-h-dvh flex bg-bg-primary overflow-hidden">
+    // Pinned to the visible screen (like the app shell), so a phone's browser bar can never make the
+    // page taller than the window; it scrolls inside only when the form really does not fit.
+    <div className="fixed inset-0 overflow-y-auto bg-bg-primary">
+    <div className="relative min-h-full flex overflow-hidden">
       <AuthBackgroundWall />
 
       <aside className="hidden md:flex relative z-10 flex-col justify-between gap-8 w-[44%] px-12 py-10 bg-[rgba(13,15,22,0.25)] backdrop-blur-[4px]">
@@ -82,6 +85,7 @@ function AuthLayout({ children }) {
           </div>
         </div>
       </main>
+    </div>
     </div>
   );
 }
