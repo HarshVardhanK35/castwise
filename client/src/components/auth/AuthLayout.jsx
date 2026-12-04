@@ -19,7 +19,7 @@ const FEATURES = [
 
 function AuthLayout({ children }) {
   return (
-    <div className="relative min-h-screen flex bg-bg-primary overflow-hidden">
+    <div className="relative min-h-screen min-h-dvh flex bg-bg-primary overflow-hidden">
       <AuthBackgroundWall />
 
       <aside className="hidden md:flex relative z-10 flex-col justify-between gap-8 w-[44%] px-12 py-10 bg-[rgba(13,15,22,0.25)] backdrop-blur-[4px]">
@@ -62,8 +62,8 @@ function AuthLayout({ children }) {
         </span>
       </aside>
 
-      <main className="relative z-10 flex-1 min-w-0 flex flex-col px-5 py-8 md:px-14 md:py-6 bg-[rgba(13,15,22,0.55)] backdrop-blur-[26px] [backdrop-filter:blur(26px)_saturate(1.3)]">
-        <div className="md:hidden flex items-center gap-2.5 mb-9">
+      <main className="relative z-10 flex-1 min-w-0 flex flex-col px-5 py-5 md:px-14 md:py-6 bg-[rgba(13,15,22,0.55)] backdrop-blur-[26px] [backdrop-filter:blur(26px)_saturate(1.3)]">
+        <div className="md:hidden flex items-center gap-2.5 mb-5">
           <Logo size={32} />
           <span className="font-semibold text-sm text-text-primary">
             CastWise
