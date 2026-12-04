@@ -30,14 +30,14 @@ function NewFeedbackBody({ remaining, limit, onClose, onSent, portalContainer })
 
   return (
     <>
-      <div className="flex items-center justify-between pl-5 pr-3 pt-3 pb-1">
+      <div className="flex items-center justify-between pl-5 pr-3 pt-3 pb-3 border-b border-border-muted">
         <Dialog.Title className="m-0 text-[17px] font-semibold text-text-primary">New feedback</Dialog.Title>
         <CancelButton onClick={onClose} title="Close" />
       </div>
       <Dialog.Description className="sr-only">Send a message to the admin</Dialog.Description>
 
       <ScrollBox>
-        <div className="px-5 pt-2 pb-5">
+        <div className="px-5 pt-4 pb-5">
           <FeedbackFields form={form} id="fb-modal" portalContainer={portalContainer} />
         </div>
       </ScrollBox>
@@ -60,7 +60,7 @@ function NewFeedbackModal({ open, onOpenChange, remaining, limit, onSent }) {
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="cw-scrim-in fixed inset-0 z-30 bg-black/65 backdrop-blur-sm" />
-        <Dialog.Content ref={setContentEl} className="cw-pop-in fixed z-40 left-3 right-3 top-16 md:left-0 md:right-0 md:mx-auto md:top-[200px] md:w-[600px] lg:top-[120px] lg:w-[560px] max-h-[calc(100dvh-80px)] flex flex-col bg-bg-panel border border-border-muted rounded-[14px] md:rounded-xl shadow-2xl outline-none">
+        <Dialog.Content ref={setContentEl} className="cw-pop-in fixed z-40 left-3 right-3 top-0 bottom-0 my-auto h-fit md:bottom-auto md:my-0 md:left-0 md:right-0 md:mx-auto md:top-[200px] md:w-[600px] lg:top-[120px] lg:w-[560px] max-h-[calc(100dvh-80px)] flex flex-col bg-bg-panel border border-border-muted rounded-[14px] md:rounded-xl shadow-2xl outline-none">
           {open && (
             <NewFeedbackBody
               remaining={remaining}

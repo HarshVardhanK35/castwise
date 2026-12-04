@@ -70,6 +70,7 @@ function ActionMenu({
               >
                 {item.icon && <item.icon size={16} />}
                 <span className="flex-1">{item.label}</span>
+                {item.dot && <span aria-label="New" className="h-2 w-2 flex-none rounded-full bg-[#f85149]" />}
                 {item.hint && <span className="text-xs tabular-nums text-text-muted">{item.hint}</span>}
               </DropdownMenu.Item>
             ),

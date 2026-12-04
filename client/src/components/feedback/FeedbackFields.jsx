@@ -31,6 +31,11 @@ function FeedbackFields({ form, id = "fb", portalContainer }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <p className="m-0 text-[13px] leading-snug text-text-muted">
+        Your message goes straight to the CastWise admin, who reads every one. Report a problem, suggest an idea or
+        ask a question about the app.
+      </p>
+
       {blocked && (
         <div
           role="status"
