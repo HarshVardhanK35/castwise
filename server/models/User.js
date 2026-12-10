@@ -36,10 +36,22 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+      trim: true,
+      lowercase: true,
     },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      select: false,
+      minlength: 1,
+    },
+    termsAcceptedAt: { type: Date },
     password: {
       type: String,
-      required: true,
+      required: function () {
+        return !this.googleId;
+      },
       select: false,
     },
     role: {
@@ -58,7 +70,6 @@ const UserSchema = new mongoose.Schema(
     verificationTokenExpiry: {
       type: Date,
       select: false,
-      expires: 0,
     },
     resetPasswordToken: {
       type: String,
@@ -78,13 +89,19 @@ const UserSchema = new mongoose.Schema(
 );
 
 UserSchema.pre("save", async function () {
-  if (!this.isModified("password")) {
+  if (!this.isModified("password") || !this.password) {
     return;
   }
   this.password = await bcrypt.hash(this.password, 10);
 });
 
-UserSchema.methods.comparePassword = function (candidatePassword) {
+UserSchema.methods.comparePassword = async function (candidatePassword) {
+  if (
+    typeof candidatePassword !== "string" ||
+    typeof this.password !== "string"
+  ) {
+    return false;
+  }
   return bcrypt.compare(candidatePassword, this.password);
 };
 

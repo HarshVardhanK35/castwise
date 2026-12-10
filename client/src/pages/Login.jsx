@@ -9,6 +9,7 @@ import AuthField from "../components/auth/AuthField.jsx";
 import PasswordField from "../components/auth/PasswordField.jsx";
 import AuthErrorBanner from "../components/auth/AuthErrorBanner.jsx";
 import AuthHeading from "../components/auth/AuthHeading.jsx";
+import GoogleSignIn from "../components/auth/GoogleSignIn.jsx";
 import Button from "../components/ui/Button.jsx";
 import LoadingOverlay from "../components/loading/LoadingOverlay.jsx";
 import { useAsyncAction } from "../hooks/useAsyncAction.js";
@@ -21,22 +22,23 @@ function Login() {
   // The server could not be reached at all (no internet, or the server is down).
   const [unreachable, setUnreachable] = useState(false);
   const [resent, setResent] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   // apiClient.js sends an ended session here with ?expired=1
   const [expired] = useState(() => new URLSearchParams(window.location.search).get("expired") === "1");
   const navigate = useNavigate();
   const location = useLocation();
-  const { login, logout } = useAuth();
+  const { login, logout, waitForLogout } = useAuth();
 
   // Explicitly navigating to /login while already logged in logs you out
   // — this page is the one place the user shouldn't still be authenticated.
   useEffect(() => {
     logout();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [logout]);
 
   const [signIn, signingIn] = useAsyncAction(async () => {
     let response;
     try {
+      await waitForLogout();
       response = await loginApi({ email, password });
     } catch {
       setUnreachable(true);
@@ -53,6 +55,7 @@ function Login() {
 
   function handleSubmit(e) {
     e.preventDefault();
+    if (signingIn || googleBusy) return;
     setError("");
     setUnreachable(false);
     setResent(false);
@@ -72,7 +75,7 @@ function Login() {
 
   return (
     <AuthLayout>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5">
         <AuthHeading
           title="Sign in"
           subtitle="Welcome back. Enter your details to access your screens."
@@ -114,7 +117,10 @@ function Login() {
           </AuthErrorBanner>
         )}
 
-        <div className="flex flex-col gap-4">
+        <GoogleSignIn disabled={signingIn} onBusyChange={setGoogleBusy} />
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        <fieldset disabled={signingIn || googleBusy} className="m-0 min-w-0 border-0 p-0 flex flex-col gap-4">
           <AuthField
             id="li-email"
             label="Email"
@@ -143,9 +149,9 @@ function Login() {
               </button>
             }
           />
-        </div>
+        </fieldset>
 
-        <Button type="submit" className="w-full" disabled={signingIn}>
+        <Button type="submit" className="w-full" disabled={signingIn || googleBusy}>
           {signingIn ? "Signing in…" : "Sign in"}
         </Button>
 
@@ -160,6 +166,7 @@ function Login() {
           </button>
         </p>
       </form>
+      </div>
       <LoadingOverlay show={signingIn} />
     </AuthLayout>
   );

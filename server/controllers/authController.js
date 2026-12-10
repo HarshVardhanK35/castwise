@@ -12,6 +12,8 @@ import { deleteFileOfContent } from "../utils/cloudinaryFiles.js";
 import { sendEmail } from "../utils/sendEmail.js";
 import { generateUsername } from "../utils/username.js";
 import { validationMessage } from "../utils/fieldLimits.js";
+import { emailLookup } from "../utils/emailLookup.js";
+import { sendAuthSession } from "../utils/sendAuthSession.js";
 import {
   buildVerificationEmail,
   buildResetPasswordEmail,
@@ -32,7 +34,7 @@ function isPasswordStrong(password) {
 }
 
 // send verification email
-async function sendVerificationEmail(user) {
+export async function sendVerificationEmail(user) {
   const rawToken = crypto.randomBytes(32).toString("hex");
   user.verificationToken = hashToken(rawToken);
   user.verificationTokenExpiry = Date.now() + 24 * 60 * 60 * 1000;
@@ -48,6 +50,10 @@ export const register = async (req, res) => {
   try {
     const { firstName, lastName, email, password } = req.body;
 
+    if (typeof email !== "string" || !email.trim()) {
+      return res.status(400).json({ message: "A valid email is required" });
+    }
+
     if (!isPasswordStrong(password)) {
       return res.status(400).json({
         message:
@@ -55,11 +61,15 @@ export const register = async (req, res) => {
       });
     }
 
+    if (await User.exists(emailLookup(email))) {
+      return res.status(409).json({ message: "An account with this email already exists" });
+    }
+
     const user = await User.create({
       firstName,
       lastName,
       username: await generateUsername(firstName, lastName),
-      email,
+      email: email.trim().toLowerCase(),
       password,
     });
 
@@ -131,7 +141,7 @@ export const resendVerification = async (req, res) => {
         .json({ message: "No account found with that email" });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne(emailLookup(email)).select("+googleId");
 
     if (!user) {
       return res
@@ -168,12 +178,16 @@ export const forgotPassword = async (req, res) => {
         .json({ message: "No account found with that email" });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne(emailLookup(email)).select("+password +googleId");
 
     if (!user) {
       return res
         .status(404)
         .json({ message: "No account found with that email" });
+    }
+
+    if (!user.password) {
+      return res.status(400).json({ message: "Please continue with Google to access this account." });
     }
 
     const rawToken = crypto.randomBytes(32).toString("hex");
@@ -221,7 +235,7 @@ export const resetPassword = async (req, res) => {
     const user = await User.findOne({
       resetPasswordToken: hashedToken,
       resetPasswordExpiry: { $gt: Date.now() },
-    }).select("+resetPasswordToken +resetPasswordExpiry +failedLoginAttempts");
+    }).select("+resetPasswordToken +resetPasswordExpiry +failedLoginAttempts +googleId");
 
     if (!user) {
       return res.status(400).json({ message: "Invalid or expired reset link" });
@@ -267,94 +281,64 @@ export const getMe = async (req, res) => {
   }
 };
 
+// Shared by password login and explicit Google linking, including lockout.
+export async function checkPasswordForLogin(user, password, res) {
+  const lockedMessage = "Too many attempts. Check your email to reset your password and regain access.";
+  if (!user.password) {
+    res.status(401).json({ message: "Please continue with Google to access this account." });
+    return false;
+  }
+  if (user.failedLoginAttempts >= 5) {
+    res.status(423).json({ message: lockedMessage });
+    return false;
+  }
+  if (await user.comparePassword(password)) return true;
+
+  const updated = await User.findOneAndUpdate(
+    { _id: user._id, password: user.password },
+    { $inc: { failedLoginAttempts: 1 } },
+    { new: true },
+  ).select("+failedLoginAttempts");
+  if (!updated) {
+    res.status(401).json({ message: "Invalid credentials" });
+    return false;
+  }
+  if (updated.failedLoginAttempts === 5) {
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    await User.updateOne({ _id: user._id }, { $set: {
+      resetPasswordToken: hashToken(rawToken),
+      resetPasswordExpiry: new Date(Date.now() + 60 * 60 * 1000),
+    } });
+    const link = `${process.env.CLIENT_URL}/reset-password?token=${rawToken}`;
+    try {
+      const { subject, html, text } = buildAccountLockedEmail(link);
+      await sendEmail({ to: user.email, subject, html, text });
+    } catch (emailErr) {
+      console.error("Failed to send lockout email:", emailErr.message);
+    }
+  }
+  res.status(updated.failedLoginAttempts >= 5 ? 423 : 401).json({
+    message: updated.failedLoginAttempts >= 5 ? lockedMessage : "Invalid credentials",
+  });
+  return false;
+}
+
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
-
     if (typeof email !== "string" || typeof password !== "string") {
       return res.status(400).json({ message: "Invalid credentials" });
     }
-
-    const user = await User.findOne({ email }).select(
-      "+password +failedLoginAttempts",
-    );
+    const user = await User.findOne(emailLookup(email)).select("+password +failedLoginAttempts +googleId");
     if (!user) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
-
-    if (user.failedLoginAttempts >= 5) {
-      return res.status(423).json({
-        message:
-          "Too many attempts. Check your email to reset your password and regain access.",
-      });
-    }
-
-    const isMatch = await user.comparePassword(password);
-    if (!isMatch) {
-      user.failedLoginAttempts += 1;
-
-      if (user.failedLoginAttempts === 5) {
-        const rawToken = crypto.randomBytes(32).toString("hex");
-        user.resetPasswordToken = hashToken(rawToken);
-        user.resetPasswordExpiry = Date.now() + 60 * 60 * 1000;
-        await user.save();
-
-        const link = `${process.env.CLIENT_URL}/reset-password?token=${rawToken}`;
-        try {
-          const { subject, html, text } = buildAccountLockedEmail(link);
-          await sendEmail({ to: user.email, subject, html, text });
-        } catch (emailErr) {
-          console.error("Failed to send lockout email:", emailErr.message);
-        }
-
-        return res.status(423).json({
-          message:
-            "Too many attempts. Check your email to reset your password and regain access.",
-        });
-      }
-
-      await user.save();
-      return res.status(401).json({ message: "Invalid credentials" });
-    }
-
-    user.failedLoginAttempts = 0;
-    await user.save();
-
+    if (!(await checkPasswordForLogin(user, password, res))) return;
+    await User.updateOne({ _id: user._id }, { $set: { failedLoginAttempts: 0 } });
     if (!user.emailVerified) {
-      return res
-        .status(403)
-        .json({ message: "Please verify your email before logging in" });
+      return res.status(403).json({ message: "Please verify your email before logging in" });
     }
-
-    const accessToken = jwt.sign(
-      { id: user._id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "30m" },
-    );
-
-    const refreshToken = jwt.sign(
-      { id: user._id },
-      process.env.REFRESH_TOKEN_SECRET,
-      { expiresIn: "1d" },
-    );
-
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 24 * 60 * 60 * 1000,
-    });
-
-    res.status(200).json({
-      token: accessToken,
-      user: {
-        id: user._id,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-        emailVerified: user.emailVerified,
-      },
-    });
+    return sendAuthSession(res, user);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -424,7 +408,8 @@ export const deleteUser = async (req, res) => {
     await user.deleteOne();
 
     res.status(200).json({
-      message: "User, their screens, assignments, feedback, content and playlists deleted",
+      message:
+        "User, their screens, assignments, feedback, content and playlists deleted",
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
