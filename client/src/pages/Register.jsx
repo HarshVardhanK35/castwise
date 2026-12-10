@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Mail, CircleAlert } from "lucide-react";
 
 import { register } from "../api/auth.js";
@@ -8,6 +8,8 @@ import AuthField from "../components/auth/AuthField.jsx";
 import AuthEmailSentModal from "../components/auth/AuthEmailSentModal.jsx";
 import AuthErrorBanner from "../components/auth/AuthErrorBanner.jsx";
 import AuthHeading from "../components/auth/AuthHeading.jsx";
+import GoogleSignIn from "../components/auth/GoogleSignIn.jsx";
+import TermsAcceptance from "../components/auth/TermsAcceptance.jsx";
 import PasswordField from "../components/auth/PasswordField.jsx";
 import PasswordRequirementsList from "../components/auth/PasswordRequirementsList.jsx";
 import PasswordMatchHint from "../components/auth/PasswordMatchHint.jsx";
@@ -15,6 +17,7 @@ import Button from "../components/ui/Button.jsx";
 import LoadingOverlay from "../components/loading/LoadingOverlay.jsx";
 import { getPasswordRules } from "../utils/validation/passwordRules.js";
 import { MAX_FIRST_NAME, MAX_LAST_NAME } from "../utils/validation/limits.js";
+import { useAsyncAction } from "../hooks/useAsyncAction.js";
 
 function Register() {
   const [firstName, setFirstName] = useState("");
@@ -25,7 +28,7 @@ function Register() {
   const [error, setError] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const navigate = useNavigate();
 
   const rules = getPasswordRules(password);
@@ -34,8 +37,22 @@ function Register() {
   const matches = hasConfirm && confirmPassword === password;
   const mismatches = hasConfirm && confirmPassword !== password;
 
-  async function handleSubmit(e) {
+  const [createAccount, loading] = useAsyncAction(async () => {
+    try {
+      const response = await register({ firstName, lastName, email, password });
+      if (response.message) {
+        setError(response.message);
+        return;
+      }
+      setModalOpen(true);
+    } catch {
+      setError("Can't reach CastWise right now. Check your connection and try again.");
+    }
+  });
+
+  function handleSubmit(e) {
     e.preventDefault();
+    if (loading || googleBusy) return;
     setError("");
 
     if (mismatches) {
@@ -48,29 +65,23 @@ function Register() {
       return;
     }
 
-    setLoading(true);
-    const response = await register({ firstName, lastName, email, password });
-    setLoading(false);
-
-    if (response.message) {
-      setError(response.message);
-      return;
-    }
-
-    setModalOpen(true);
+    createAccount();
   }
 
   return (
     <AuthLayout>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         <AuthHeading
           title="Create your account"
           subtitle="Start managing your screens in a few minutes."
         />
 
+        <GoogleSignIn disabled={loading} onBusyChange={setGoogleBusy} />
+
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {error && <AuthErrorBanner icon={CircleAlert}>{error}</AuthErrorBanner>}
 
-        <div className="flex flex-col gap-4">
+        <fieldset disabled={loading || googleBusy} className="m-0 min-w-0 border-0 p-0 flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <AuthField
               id="rg-fn"
@@ -128,34 +139,12 @@ function Register() {
             />
             <PasswordMatchHint matches={matches} mismatches={mismatches} />
           </div>
-        </div>
+        </fieldset>
 
-        <label className="flex items-start gap-2.5 text-[13px] text-text-muted leading-snug cursor-pointer">
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(e) => setAgreed(e.target.checked)}
-            className="mt-0.5 h-4 w-4 flex-none accent-[#1f6feb] cursor-pointer"
-          />
-          <span>
-            I agree to the{" "}
-            <Link to="/terms" target="_blank" className="font-medium text-accent-blue hover:underline">
-              Terms of Use
-            </Link>
-            , the{" "}
-            <Link to="/acceptable-use" target="_blank" className="font-medium text-accent-blue hover:underline">
-              Acceptable Use rules
-            </Link>{" "}
-            and the{" "}
-            <Link to="/privacy" target="_blank" className="font-medium text-accent-blue hover:underline">
-              Privacy Policy
-            </Link>
-            .
-          </span>
-        </label>
+        <TermsAcceptance checked={agreed} onChange={setAgreed} disabled={loading || googleBusy} />
 
-        <Button type="submit" className="w-full" disabled={loading}>
-          Create account
+        <Button type="submit" className="w-full" disabled={loading || googleBusy}>
+          {loading ? "Creating account..." : "Create account"}
         </Button>
 
         <p className="text-center text-text-muted text-[13px] m-0">
@@ -169,6 +158,7 @@ function Register() {
           </button>
         </p>
       </form>
+      </div>
 
       <AuthEmailSentModal
         open={modalOpen}

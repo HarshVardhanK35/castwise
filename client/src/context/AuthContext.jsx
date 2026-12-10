@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getMe, refreshAccessToken, logout as logoutApi } from "../api/auth.js";
 import { setAccessToken } from "../api/apiClient.js";
@@ -11,9 +11,13 @@ export function AuthProvider({ children }) {
   // No "had a session" flag means nobody was signed in here: skip the backend
   // call (it may be asleep) and show the landing page / sign-in at once.
   const [loading, setLoading] = useState(hasSessionHint);
+  const authVersion = useRef(0);
+  const logoutPending = useRef(null);
 
   useEffect(() => {
     if (!hasSessionHint()) return;
+    const version = authVersion.current;
+    let active = true;
 
     async function bootstrap() {
       // On every fresh page load there's no access token in memory yet —
@@ -26,11 +30,13 @@ export function AuthProvider({ children }) {
       // instead of ever redirecting to /login.
       try {
         const res = await refreshAccessToken();
+        if (!active || version !== authVersion.current) return;
         if (!res.token) clearSessionHint();
         if (res.token) {
           setAccessToken(res.token);
           setToken(res.token);
           const me = await getMe();
+          if (!active || version !== authVersion.current) return;
           if (me && !me.message) {
             setUser(me);
           }
@@ -38,32 +44,44 @@ export function AuthProvider({ children }) {
       } catch {
         // Backend unreachable — treat as logged out, same as a real 401.
       }
-      setLoading(false);
+      if (active && version === authVersion.current) setLoading(false);
     }
     bootstrap();
+    return () => { active = false; };
   }, []);
 
-  function login(newToken, newUser) {
+  const login = useCallback((newToken, newUser) => {
+    authVersion.current += 1;
     setSessionHint();
     setAccessToken(newToken);
     setToken(newToken);
     setUser(newUser);
-  }
+    setLoading(false);
+  }, []);
 
-  async function logout() {
-    try {
-      await logoutApi();
-    } catch {
-      // clear local state regardless of whether the network call succeeded
-    }
+  const logout = useCallback(() => {
+    // Clear first, so a late logout response cannot erase a new local session.
+    authVersion.current += 1;
     clearSessionHint();
     setAccessToken(null);
     setToken(null);
     setUser(null);
-  }
+    setLoading(false);
+    // Strict Mode and simultaneous expiry actions share the same request.
+    if (!logoutPending.current) {
+      logoutPending.current = logoutApi().catch(() => {}).finally(() => {
+        logoutPending.current = null;
+      });
+    }
+    return logoutPending.current;
+  }, []);
+
+  // A pending logout can still clear the cookie on arrival. Login requests
+  // wait for it before creating their new session.
+  const waitForLogout = useCallback(() => logoutPending.current ?? Promise.resolve(), []);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, logout, waitForLogout }}>
       {children}
     </AuthContext.Provider>
   );

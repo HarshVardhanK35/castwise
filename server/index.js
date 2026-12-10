@@ -15,6 +15,7 @@ import helmet from "helmet";
 
 // database configuration
 import connectDB from "./config/db.js";
+import { prepareAuthIndexes } from "./config/authIndexes.js";
 
 // wire MQTT, check-device-active, update-device-offline into index
 import "./services/mqttService.js";
@@ -78,7 +79,8 @@ app.get("/health", (req, res) => {
 
 // server starts with NODEMON (npm i -d nodemon) - automatically starts server - when there is a change
 // use this script in package.json - "dev": "nodemon index.js" - npm run dev
-connectDB().then(() => {
+connectDB().then(async () => {
+  await prepareAuthIndexes();
   // server only starts accepting requests once DB is connected, so no request hits a dead DB
   const PORT = process.env.PORT || 5000;
   app.listen(PORT, () => {
@@ -86,4 +88,7 @@ connectDB().then(() => {
   });
 
   startOfflineChecker();
+}).catch((error) => {
+  console.error("Failed to prepare authentication indexes:", error.message);
+  process.exit(1);
 });

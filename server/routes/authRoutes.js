@@ -13,7 +13,11 @@ import {
   refresh,
   logout,
   deleteUser,
+  checkPasswordForLogin,
+  sendVerificationEmail,
 } from "../controllers/authController.js";
+import { createGoogleAuthHandlers } from "../controllers/googleAuthController.js";
+import { googleAuthOrigin } from "../middleware/googleAuthOrigin.js";
 
 import { protect, requireAdmin } from "../middleware/auth.js";
 
@@ -42,6 +46,21 @@ const emailActionLimiter = rateLimit({
 });
 
 const router = express.Router();
+const googleHandlers = createGoogleAuthHandlers({
+  checkPassword: checkPasswordForLogin,
+  sendVerificationEmail,
+});
+const googleChallengeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many Google sign-in attempts. Please try again later." },
+});
+
+// JS callback flow: obtain nonce, initialize GIS with it, then POST credential.
+router.post("/google/challenge", googleAuthOrigin, googleChallengeLimiter, googleHandlers.challenge);
+router.post("/google", googleAuthOrigin, loginLimiter, googleHandlers.google);
 
 router.post("/register", registerLimiter, register);
 router.get("/users", protect, requireAdmin, getAllUsers);

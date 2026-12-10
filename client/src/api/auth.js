@@ -1,5 +1,28 @@
 import { apiFetch, API_BASE } from "./apiClient.js";
 
+// Auth failures belong in the form, not apiFetch's expired-session redirect.
+async function googleAuthRequest(path, data, signal) {
+  const res = await fetch(`${API_BASE}/auth/${path}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal,
+  });
+  if (!res.headers.get("content-type")?.includes("application/json")) {
+    throw new Error("Google sign-in is unavailable. Please try again.");
+  }
+  return res.json();
+}
+
+export function startGoogleSignIn(signal) {
+  return googleAuthRequest("google/challenge", {}, signal);
+}
+
+export function googleSignIn(data) {
+  return googleAuthRequest("google", data);
+}
+
 export async function register(data) {
   const res = await fetch(`${API_BASE}/auth/register`, {
     method: "POST",
